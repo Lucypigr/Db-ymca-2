@@ -1,0 +1,109 @@
+name: GameDev Bridge Pages v1.3
+run-name: GDB Pages ${{ inputs.request_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: Verified game commit
+        required: true
+        type: string
+      engine:
+        description: Static web build engine
+        required: true
+        type: choice
+        options:
+          - node
+          - godot
+      godot_version:
+        description: Godot stable version
+        required: false
+        type: string
+      web_preset:
+        description: Existing Godot Web export preset name
+        required: false
+        type: string
+      request_id:
+        description: Bridge deployment identifier
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Validate release input
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+        run: '[[ "$RELEASE_SHA" =~ ^[0-9a-fA-F]{40}$ ]]'
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_sha }}
+          persist-credentials: false
+      - name: Verify exact commit
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+        run: 'test "$(git rev-parse HEAD)" = "$RELEASE_SHA"'
+      - uses: actions/setup-node@v4
+        if: inputs.engine == 'node'
+        with:
+          node-version: '22'
+      - name: Build and test Node game
+        if: inputs.engine == 'node'
+        run: |
+          set -euo pipefail
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+          npm run typecheck --if-present
+          npm test
+          npm run build
+      - name: Build Godot Web game
+        if: inputs.engine == 'godot'
+        env:
+          GODOT_VERSION: ${{ inputs.godot_version }}
+          WEB_PRESET: ${{ inputs.web_preset }}
+        run: |
+          set -euo pipefail
+          [[ "$GODOT_VERSION" =~ ^4\.[0-9]+(\.[0-9]+)?-stable$ ]]
+          test -f project.godot
+          test -f export_presets.cfg
+          test -n "$WEB_PRESET"
+          file="Godot_v${GODOT_VERSION}_linux.x86_64"
+          root="https://github.com/godotengine/godot/releases/download/$GODOT_VERSION"
+          curl --fail --location --retry 2 --max-time 180 "$root/$file.zip" -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          chmod +x "$RUNNER_TEMP/$file"
+          curl --fail --location --retry 2 --max-time 300 "$root/Godot_v${GODOT_VERSION}_export_templates.tpz" -o "$RUNNER_TEMP/templates.zip"
+          unzip -q "$RUNNER_TEMP/templates.zip" -d "$RUNNER_TEMP/gdb-templates"
+          target="$HOME/.local/share/godot/export_templates/${GODOT_VERSION/-/.}"
+          mkdir -p "$target"
+          cp -a "$RUNNER_TEMP/gdb-templates/templates/." "$target/"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          "$RUNNER_TEMP/$file" --headless --path . --editor --import --quit 2>&1 | tee "$RUNNER_TEMP/import.log"
+          ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$RUNNER_TEMP/import.log"
+          "$RUNNER_TEMP/$file" --headless --path . --export-release "$WEB_PRESET" "$GITHUB_WORKSPACE/dist/index.html"
+          test -s dist/index.wasm
+          test -s dist/index.pck
+      - name: Verify build output
+        run: |
+          test -s dist/index.html
+          du -sh dist
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
