@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PlayerPhysics } from './physics/playerPhysics';
-import { createInitialInventory, DOORS, OBSTACLES } from './core/layout';
+import { createInitialInventory, DOORS } from './core/layout';
+import { buildStore } from './render/storeScene';
 import { DoorSystem } from './core/doors';
 import { loadSettings, QUALITY_PRESETS } from './core/settings';
 import { Controls } from './input/controls';
@@ -23,12 +24,11 @@ async function boot():Promise<void>{
   audio.setVolume(settings.volume);inventory.assertIntegrity();
   scene.add(new THREE.HemisphereLight(0xffffff,0x7c817d,2));
   const light=new THREE.DirectionalLight(0xfff4e2,2);light.position.set(2,6,3);scene.add(light);
-  const grid=new THREE.GridHelper(10,20,0x608b82,0x344f4b);scene.add(grid);
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(14,18),new THREE.MeshStandardMaterial({color:0x354b48,roughness:.9}));floor.rotation.x=-Math.PI/2;floor.position.set(0,-.012,2);scene.add(floor);
-  const debugMaterial=new THREE.MeshBasicMaterial({color:0x6fa9a0,wireframe:true});
-  for(const obstacle of OBSTACLES){const mesh=new THREE.Mesh(new THREE.BoxGeometry(...obstacle.size),debugMaterial);mesh.position.set(...obstacle.position);scene.add(mesh);}
-  const panel=document.createElement('section');panel.className='panel';panel.innerHTML='<small>CONVENIENCE LIFE / M01-A</small><h1>便利人生</h1><p>核心碰撞開發驗證版</p><p>目前顯示碰撞線框，並非正式超商美術。商品渲染、完整互動介面及素材整合尚待後續批次。</p><button>進入開發場景</button>';root.appendChild(panel);
-  const badge=document.createElement('div');badge.className='debug-label';badge.textContent='M01-A｜碰撞驗證｜非正式美術';root.appendChild(badge);
+  buildStore(scene,inventory);
+  light.castShadow=preset.shadows;light.shadow.mapSize.set(preset.shadowSize,preset.shadowSize);light.shadow.camera.left=-6;light.shadow.camera.right=6;light.shadow.camera.top=6;light.shadow.camera.bottom=-6;light.shadow.normalBias=.025;
+  const indoor=new THREE.PointLight(0xfff5e6,18,12,2);indoor.position.set(0,3,1);scene.add(indoor);
+  const panel=document.createElement('section');panel.className='panel';panel.innerHTML='<small>CONVENIENCE LIFE / M01-B</small><h1>便利人生</h1><p>超商場景與原創商品美術開發版</p><p>可探索超商及查看商品外觀。正式外部素材、物品互動及手機搖桿尚待整合。</p><button>進入超商</button>';root.appendChild(panel);
+  const badge=document.createElement('div');badge.className='debug-label';badge.textContent='M01-B｜場景美術開發中';root.appendChild(badge);
   let running=false,yaw=0,pitch=0,last=performance.now();
   const pause=()=>{running=false;controls.setActive(false);controls.unlockPointer();panel.hidden=false;};
   const controls=new Controls(canvas,()=>{},pause);

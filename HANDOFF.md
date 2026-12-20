@@ -22,5 +22,8 @@ Proposed core foundation patch; awaiting Bridge commit and actual test results. 
 - TypeScript checks, tests, build, download size and FPS are unverified.
 - No GitHub Pages deployment or Notion update has been performed.
 
+## M01-B progress
+Original product meshes, fictional packaging textures, PBR materials and store fixtures are connected to the existing scene. This replaces the visible collision-debug wireframes with development artwork. Existing inventory and physics remain unchanged. External realistic asset acquisition is blocked by the lack of verified compatible download URLs; this batch does not claim that requirement is complete. Door rendering, item interaction, mobile joystick, visual quality, browser acceptance and device performance remain outstanding.
+
 ## Next action
-Receive the actual Bridge result and new commit SHA. Resolve any real compiler or test errors before asset acquisition and scene integration. Continue M01 only.
+Apply this batch and run actual TypeScript checks, Vitest and production build. Inspect the rendered scene. Resolve errors, continue verified asset acquisition and connect interactive doors, pickup, inspection and placement. Continue M01 only.
