@@ -10,13 +10,16 @@ import { DoorSystem } from './core/doors';
 import { loadSettings, QUALITY_PRESETS } from './core/settings';
 import { Controls } from './input/controls';
 import { GameAudio } from './audio/audio';
+import { mountSettings } from './ui/settingsPanel';
+import { Tutorial } from './ui/tutorial';
+import { AdaptiveQuality } from './render/adaptiveQuality';
 import './style.css';
 async function boot():Promise<void>{
   const root=document.getElementById('game')!;
   const mobile=matchMedia('(pointer:coarse)').matches;
   const settings=loadSettings(mobile),preset=QUALITY_PRESETS[settings.quality];
   const canvas=document.createElement('canvas');
-  const context=canvas.getContext('webgl2',{antialias:true,alpha:false});
+  const context=canvas.getContext('webgl2',{antialias:!mobile,alpha:false,powerPreference:mobile?'default':'high-performance'});
   if(!context)throw new Error('此裝置不支援 WebGL 2');
   const renderer=new THREE.WebGLRenderer({canvas,context});
   renderer.setPixelRatio(Math.min(devicePixelRatio,preset.pixelRatio));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -34,21 +37,29 @@ async function boot():Promise<void>{
   const interaction=new Interaction(scene,camera,inventory,doors,audio,root);
   light.castShadow=preset.shadows;light.shadow.mapSize.set(preset.shadowSize,preset.shadowSize);light.shadow.camera.left=-6;light.shadow.camera.right=6;light.shadow.camera.top=6;light.shadow.camera.bottom=-6;light.shadow.normalBias=.025;
   const indoor=new THREE.PointLight(0xfff5e6,18,12,2);indoor.position.set(0,3,1);scene.add(indoor);
-  const panel=document.createElement('section');panel.className='panel';panel.innerHTML='<small>CONVENIENCE LIFE / M01-C</small><h1>便利人生</h1><p>店員操作體驗版</p><p>電腦：WASD 移動、滑鼠觀看、E 或左鍵互動、R 旋轉商品、ESC 暫停。</p><p>手機：左側搖桿移動、拖曳畫面觀看，使用右側按鈕拿取、旋轉及放置。</p><button>開始值班</button>';root.appendChild(panel);
-  const badge=document.createElement('div');badge.className='debug-label';badge.textContent='M01-C｜店員操作開發版';root.appendChild(badge);
+  renderer.toneMappingExposure=1;
+  const adaptive=new AdaptiveQuality(renderer,settings.quality,mobile);
+  const tutorial=new Tutorial(root,mobile);tutorial.restore();
+  const panel=document.createElement('section');panel.className='panel';panel.innerHTML='<small>CONVENIENCE LIFE / M01-D1</small><h1>便利人生</h1><p>歡迎來到你的第一天值班。</p><p>電腦：WASD 移動、滑鼠觀看、E 或左鍵互動、R 旋轉商品、ESC 暫停。</p><p>手機：建議橫向遊玩，左側搖桿移動、拖曳畫面觀看，右側按鈕互動。</p><button data-start>開始值班</button><button class="secondary-button" data-tutorial>重新進行新人教學</button>';root.appendChild(panel);
+  const applyQuality=()=>{const q=QUALITY_PRESETS[settings.quality];adaptive.reset(settings.quality);renderer.shadowMap.enabled=q.shadows;light.castShadow=q.shadows;if(light.shadow.map){light.shadow.map.dispose();light.shadow.map=null;}light.shadow.mapSize.set(q.shadowSize,q.shadowSize);light.shadow.needsUpdate=true;renderer.shadowMap.needsUpdate=true;scene.environmentIntensity=q.environmentIntensity;audio.setVolume(settings.volume);const textures=new Set<THREE.Texture>();scene.traverse(o=>{if(!(o instanceof THREE.Mesh))return;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(m instanceof THREE.MeshStandardMaterial){m.needsUpdate=true;for(const t of [m.map,m.bumpMap,m.normalMap,m.roughnessMap])if(t)textures.add(t);}}});for(const t of textures){t.anisotropy=Math.min(q.anisotropy,renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;}};
+  mountSettings(panel,settings,applyQuality);applyQuality();
+  const badge=document.createElement('div');badge.className='debug-label';badge.textContent='M01-D1｜店員訓練';root.appendChild(badge);
+  const pauseButton=document.createElement('button');pauseButton.className='pause-button';pauseButton.textContent='Ⅱ 暫停';pauseButton.hidden=true;root.appendChild(pauseButton);
   let running=false,yaw=0,pitch=0,last=performance.now();
-  const pause=()=>{running=false;controls.setActive(false);controls.unlockPointer();interaction.setActive(false);stick.setActive(false);panel.hidden=false;};
+  const pause=()=>{running=false;controls.setActive(false);controls.unlockPointer();interaction.setActive(false);stick.setActive(false);tutorial.setActive(false);pauseButton.hidden=true;panel.hidden=false;panel.querySelector<HTMLButtonElement>('[data-start]')!.textContent='繼續值班';};
   const controls=new Controls(canvas,()=>{if(running)interaction.act();},pause);
   const stick=createTouchStick(root,controls);
+  pauseButton.addEventListener('click',pause);
   window.addEventListener('keydown',e=>{if(running&&!e.repeat&&e.code==='KeyR'){e.preventDefault();interaction.rotate();}});
-  panel.querySelector('button')!.addEventListener('click',()=>{running=true;panel.hidden=true;controls.setActive(true);interaction.setActive(true);stick.setActive(mobile);void controls.lockPointer();void audio.activate();});
+  panel.querySelector('[data-tutorial]')!.addEventListener('click',()=>{tutorial.restart();panel.querySelector<HTMLButtonElement>('[data-tutorial]')!.textContent='新人教學已重設';});
+  panel.querySelector('[data-start]')!.addEventListener('click',()=>{running=true;panel.hidden=true;controls.setActive(true);interaction.setActive(true);stick.setActive(mobile);tutorial.setActive(true);pauseButton.hidden=false;last=performance.now();void controls.lockPointer();void audio.activate();});
   let drag:{id:number;x:number;y:number}|null=null;
-  canvas.addEventListener('pointerdown',e=>{if(!running||document.pointerLockElement)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);});
+  canvas.addEventListener('pointerdown',e=>{if(!running||document.pointerLockElement||drag)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);});
   canvas.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;controls.addLook(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;});
   for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,()=>{drag=null;});
   const frame=(now:number)=>{
     const dt=Math.min(.1,(now-last)/1000);last=now;
-    if(running){const input=controls.consume();yaw-=input.lookX*.0025*settings.sensitivity;pitch=Math.max(-1.4,Math.min(1.4,pitch-input.lookY*.0025*settings.sensitivity));const speed=2.7;const vx=(Math.cos(yaw)*input.x+Math.sin(yaw)*input.z)*speed;const vz=(-Math.sin(yaw)*input.x+Math.cos(yaw)*input.z)*speed;doors.setOpen('entrance',physics.isNearDoor('entrance',1.5));doors.tick(dt,id=>!id.startsWith('cooler-door')&&physics.isNearDoor(id,.15));for(const door of doors.all())physics.setDoorPassable(door.id,door.progress>.92);const p=physics.move(vx,vz,dt);camera.position.set(p[0],p[1]+.78,p[2]);camera.rotation.set(pitch,yaw,0);doorModels.update(doors);interaction.update();}
+    if(running){const input=controls.consume();yaw-=input.lookX*.0025*settings.sensitivity;pitch=Math.max(-1.4,Math.min(1.4,pitch-input.lookY*.0025*settings.sensitivity));const speed=2.7;const vx=(Math.cos(yaw)*input.x+Math.sin(yaw)*input.z)*speed;const vz=(-Math.sin(yaw)*input.x+Math.cos(yaw)*input.z)*speed;doors.setOpen('entrance',physics.isNearDoor('entrance',1.5));doors.tick(dt,id=>!id.startsWith('cooler-door')&&physics.isNearDoor(id,.15));for(const door of doors.all())physics.setDoorPassable(door.id,door.progress>.92);const p=physics.move(vx,vz,dt);camera.position.set(p[0],p[1]+.78,p[2]);camera.rotation.set(pitch,yaw,0);doorModels.update(doors);interaction.update();tutorial.update(p,inventory,doors);adaptive.tick(dt);}
     renderer.render(scene,camera);requestAnimationFrame(frame);
   };
   const p=physics.position;camera.position.set(p[0],p[1]+.78,p[2]);

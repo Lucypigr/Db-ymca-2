@@ -1,7 +1,7 @@
-# Convenience Life — M01-C handoff
+# Convenience Life — M01-D1 handoff
 
 ## Status
-M01-C interaction patch awaiting application and actual test results. M01 is not complete and is not approved for release.
+M01-D1 settings, tutorial and adaptive rendering patch awaiting actual validation. M01-C functionality is retained. M01 is not complete.
 
 ## Implemented
 - Version-pinned direct dependencies and relative Vite base.
@@ -35,5 +35,13 @@ Original product meshes, fictional packaging textures, PBR materials and store f
 ## Remaining blockers
 External realistic assets are still unavailable. Procedural artwork is not certified photorealistic. Door swing collision uses the existing simplified closed-door collider rather than continuously rotating physical colliders. Browser interaction, actual visual appearance, mobile usability, frame rate and deployment remain unverified. Full settings menus, tutorial, batching and final visual acceptance remain pending.
 
+## M01-D1 progress
+- Added persistent quality, volume and sensitivity settings.
+- Added five-step interactive onboarding, skip and restart controls.
+- Added a mobile-accessible pause button and responsive menus.
+- Added mobile adaptive pixel ratio with hysteresis and cooldown.
+- Disabled multisample antialiasing on mobile at context creation to reduce GPU load.
+- These changes have not yet been tested. Actual FPS improvement is unverified.
+
 ## Next action
-Run actual TypeScript checks, Vitest and production build. Resolve failures using current commit and logs. Perform browser interaction and visual validation before advancing to M01-D. Do not start M02.
+Run TypeScript checks, Vitest and production build. Resolve failures using actual logs. Continue M01-D2 with verified external assets, improved materials, fixture details, interaction animation and browser acceptance. External realistic assets remain outstanding. Do not start M02.
