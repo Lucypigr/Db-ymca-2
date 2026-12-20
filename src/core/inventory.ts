@@ -54,6 +54,11 @@ export class Inventory {
   itemAt(slotId:string):Readonly<ItemInstance>|null {const id=this.occupancy.get(slotId);return id?this.getItem(id):null;}
   allItems():Readonly<ItemInstance>[] {return [...this.items.keys()].map(id=>this.getItem(id)!);}
   allSlots():Readonly<ItemSlot>[] {return [...this.slots.values()].map(slot=>({...slot}));}
+  canPlace(slotId:string):boolean {
+    if(!this.heldId)return false;
+    const slot=this.slots.get(slotId);
+    return !!slot&&!this.occupancy.has(slotId)&&this.fits(this.items.get(this.heldId)!,slot);
+  }
   pickup(id:string):InteractionResult {
     if(this.heldId) return failure('請先放下手中的物品');
     const item=this.items.get(id);

@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { PlayerPhysics } from './physics/playerPhysics';
 import { createInitialInventory, DOORS } from './core/layout';
 import { buildStore } from './render/storeScene';
+import { DoorModels } from './render/doorModels';
+import { Interaction } from './core/interaction';
+import { createTouchStick } from './input/touchStick';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { DoorSystem } from './core/doors';
 import { loadSettings, QUALITY_PRESETS } from './core/settings';
 import { Controls } from './input/controls';
@@ -24,22 +28,27 @@ async function boot():Promise<void>{
   audio.setVolume(settings.volume);inventory.assertIntegrity();
   scene.add(new THREE.HemisphereLight(0xffffff,0x7c817d,2));
   const light=new THREE.DirectionalLight(0xfff4e2,2);light.position.set(2,6,3);scene.add(light);
+  const pmrem=new THREE.PMREMGenerator(renderer);const room=new RoomEnvironment();const environment=pmrem.fromScene(room,.04);scene.environment=environment.texture;scene.environmentIntensity=preset.environmentIntensity;room.dispose();pmrem.dispose();
   buildStore(scene,inventory);
+  const doorModels=new DoorModels(scene);
+  const interaction=new Interaction(scene,camera,inventory,doors,audio,root);
   light.castShadow=preset.shadows;light.shadow.mapSize.set(preset.shadowSize,preset.shadowSize);light.shadow.camera.left=-6;light.shadow.camera.right=6;light.shadow.camera.top=6;light.shadow.camera.bottom=-6;light.shadow.normalBias=.025;
   const indoor=new THREE.PointLight(0xfff5e6,18,12,2);indoor.position.set(0,3,1);scene.add(indoor);
-  const panel=document.createElement('section');panel.className='panel';panel.innerHTML='<small>CONVENIENCE LIFE / M01-B</small><h1>便利人生</h1><p>超商場景與原創商品美術開發版</p><p>可探索超商及查看商品外觀。正式外部素材、物品互動及手機搖桿尚待整合。</p><button>進入超商</button>';root.appendChild(panel);
-  const badge=document.createElement('div');badge.className='debug-label';badge.textContent='M01-B｜場景美術開發中';root.appendChild(badge);
+  const panel=document.createElement('section');panel.className='panel';panel.innerHTML='<small>CONVENIENCE LIFE / M01-C</small><h1>便利人生</h1><p>店員操作體驗版</p><p>電腦：WASD 移動、滑鼠觀看、E 或左鍵互動、R 旋轉商品、ESC 暫停。</p><p>手機：左側搖桿移動、拖曳畫面觀看，使用右側按鈕拿取、旋轉及放置。</p><button>開始值班</button>';root.appendChild(panel);
+  const badge=document.createElement('div');badge.className='debug-label';badge.textContent='M01-C｜店員操作開發版';root.appendChild(badge);
   let running=false,yaw=0,pitch=0,last=performance.now();
-  const pause=()=>{running=false;controls.setActive(false);controls.unlockPointer();panel.hidden=false;};
-  const controls=new Controls(canvas,()=>{},pause);
-  panel.querySelector('button')!.addEventListener('click',()=>{running=true;panel.hidden=true;controls.setActive(true);void controls.lockPointer();void audio.activate();});
+  const pause=()=>{running=false;controls.setActive(false);controls.unlockPointer();interaction.setActive(false);stick.setActive(false);panel.hidden=false;};
+  const controls=new Controls(canvas,()=>{if(running)interaction.act();},pause);
+  const stick=createTouchStick(root,controls);
+  window.addEventListener('keydown',e=>{if(running&&!e.repeat&&e.code==='KeyR'){e.preventDefault();interaction.rotate();}});
+  panel.querySelector('button')!.addEventListener('click',()=>{running=true;panel.hidden=true;controls.setActive(true);interaction.setActive(true);stick.setActive(mobile);void controls.lockPointer();void audio.activate();});
   let drag:{id:number;x:number;y:number}|null=null;
   canvas.addEventListener('pointerdown',e=>{if(!running||document.pointerLockElement)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);});
   canvas.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;controls.addLook(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;});
   for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,()=>{drag=null;});
   const frame=(now:number)=>{
     const dt=Math.min(.1,(now-last)/1000);last=now;
-    if(running){const input=controls.consume();yaw-=input.lookX*.0025*settings.sensitivity;pitch=Math.max(-1.4,Math.min(1.4,pitch-input.lookY*.0025*settings.sensitivity));const speed=2.7;const vx=(Math.cos(yaw)*input.x+Math.sin(yaw)*input.z)*speed;const vz=(-Math.sin(yaw)*input.x+Math.cos(yaw)*input.z)*speed;doors.setOpen('entrance',physics.isNearDoor('entrance',1.5));doors.tick(dt,id=>physics.isNearDoor(id));for(const door of doors.all())physics.setDoorPassable(door.id,door.progress>.92);const p=physics.move(vx,vz,dt);camera.position.set(p[0],p[1]+.78,p[2]);camera.rotation.set(pitch,yaw,0);}
+    if(running){const input=controls.consume();yaw-=input.lookX*.0025*settings.sensitivity;pitch=Math.max(-1.4,Math.min(1.4,pitch-input.lookY*.0025*settings.sensitivity));const speed=2.7;const vx=(Math.cos(yaw)*input.x+Math.sin(yaw)*input.z)*speed;const vz=(-Math.sin(yaw)*input.x+Math.cos(yaw)*input.z)*speed;doors.setOpen('entrance',physics.isNearDoor('entrance',1.5));doors.tick(dt,id=>!id.startsWith('cooler-door')&&physics.isNearDoor(id,.15));for(const door of doors.all())physics.setDoorPassable(door.id,door.progress>.92);const p=physics.move(vx,vz,dt);camera.position.set(p[0],p[1]+.78,p[2]);camera.rotation.set(pitch,yaw,0);doorModels.update(doors);interaction.update();}
     renderer.render(scene,camera);requestAnimationFrame(frame);
   };
   const p=physics.position;camera.position.set(p[0],p[1]+.78,p[2]);

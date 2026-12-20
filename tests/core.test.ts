@@ -25,6 +25,14 @@ describe('inventory conservation',()=>{
   it('rejects duplicate slots',()=>{const i=createInitialInventory();const slot=i.allSlots()[0];expect(()=>new Inventory([slot,slot],[])).toThrow();});
   it('preserves all items after repeated transfers',()=>{const i=createInitialInventory();for(let n=0;n<100;n++){expect(i.pickup('item-water-0').ok).toBe(true);expect(i.place('counter-0').ok).toBe(true);expect(i.pickup('item-water-0').ok).toBe(true);expect(i.place('stock-water-0').ok).toBe(true);}expect(i.allItems()).toHaveLength(76);i.assertIntegrity();});
 });
+describe('interaction placement eligibility',()=>{
+  it('requires a held item',()=>{const i=createInitialInventory();expect(i.canPlace('counter-0')).toBe(false);});
+  it('accepts an empty compatible slot',()=>{const i=createInitialInventory();i.pickup('item-water-0');expect(i.canPlace('counter-0')).toBe(true);expect(i.canPlace('stock-water-0')).toBe(true);});
+  it('rejects occupied and unknown slots',()=>{const i=createInitialInventory();i.pickup('item-water-0');expect(i.canPlace('stock-tea-0')).toBe(false);expect(i.canPlace('missing')).toBe(false);});
+  it('rejects cartons on retail shelves and counters',()=>{const i=createInitialInventory();i.pickup('carton-0');expect(i.canPlace('counter-0')).toBe(false);expect(i.canPlace('warehouse-4')).toBe(true);});
+  it('does not mutate inventory while checking placement',()=>{const i=createInitialInventory();i.pickup('item-water-0');const before=i.snapshot();for(const slot of i.allSlots())i.canPlace(slot.id);expect(i.snapshot()).toEqual(before);i.assertIntegrity();});
+  it('updates eligibility after successful placement',()=>{const i=createInitialInventory();i.pickup('item-water-0');i.place('counter-0');expect(i.canPlace('counter-1')).toBe(false);i.pickup('item-tea-0');expect(i.canPlace('counter-0')).toBe(false);i.assertIntegrity();});
+});
 describe('doors',()=>{
   it('opens and closes continuously',()=>{const d=new DoorSystem(['warehouse']);d.toggle('warehouse');d.tick(.2);expect(d.get('warehouse')!.progress).toBeCloseTo(.34);d.tick(1);expect(d.get('warehouse')!.progress).toBe(1);d.toggle('warehouse');d.tick(1);expect(d.get('warehouse')!.progress).toBe(0);});
   it('reopens when closing would obstruct a player',()=>{const d=new DoorSystem(['entrance']);d.setOpen('entrance',true);d.tick(1);d.setOpen('entrance',false);d.tick(.2,()=>true);expect(d.get('entrance')!.target).toBe(1);});

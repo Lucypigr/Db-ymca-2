@@ -1,7 +1,7 @@
-# Convenience Life — M01-A handoff
+# Convenience Life — M01-C handoff
 
 ## Status
-Proposed core foundation patch; awaiting Bridge commit and actual test results. M01 is not complete and is not approved for release.
+M01-C interaction patch awaiting application and actual test results. M01 is not complete and is not approved for release.
 
 ## Implemented
 - Version-pinned direct dependencies and relative Vite base.
@@ -25,5 +25,15 @@ Proposed core foundation patch; awaiting Bridge commit and actual test results. 
 ## M01-B progress
 Original product meshes, fictional packaging textures, PBR materials and store fixtures are connected to the existing scene. This replaces the visible collision-debug wireframes with development artwork. Existing inventory and physics remain unchanged. External realistic asset acquisition is blocked by the lack of verified compatible download URLs; this batch does not claim that requirement is complete. Door rendering, item interaction, mobile joystick, visual quality, browser acceptance and device performance remain outstanding.
 
+## M01-C progress
+- Connected raycast-based item pickup, compatible empty-slot placement, held item rotation and product inspection.
+- Preserved inventory identity and conservation, with six additional placement eligibility test cases.
+- Added animated entrance, warehouse and four refrigerator door panels.
+- Added touch joystick, contextual interaction buttons, crosshair and product metadata HUD.
+- Added original store signage, price labels, environment lighting and floor material improvements.
+
+## Remaining blockers
+External realistic assets are still unavailable. Procedural artwork is not certified photorealistic. Door swing collision uses the existing simplified closed-door collider rather than continuously rotating physical colliders. Browser interaction, actual visual appearance, mobile usability, frame rate and deployment remain unverified. Full settings menus, tutorial, batching and final visual acceptance remain pending.
+
 ## Next action
-Apply this batch and run actual TypeScript checks, Vitest and production build. Inspect the rendered scene. Resolve errors, continue verified asset acquisition and connect interactive doors, pickup, inspection and placement. Continue M01 only.
+Run actual TypeScript checks, Vitest and production build. Resolve failures using current commit and logs. Perform browser interaction and visual validation before advancing to M01-D. Do not start M02.

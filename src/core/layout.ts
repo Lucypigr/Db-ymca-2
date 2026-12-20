@@ -26,7 +26,7 @@ export const OBSTACLES:readonly Obstacle[]=[
 export const DOORS=[
   {id:'entrance',position:[0,1.2,5] as Vec3,size:[2.6,2.4,.08] as Vec3,mode:'slide' as const},
   {id:'warehouse',position:[-.2,1.15,-3.1] as Vec3,size:[1.4,2.3,.07] as Vec3,mode:'swing' as const},
-  {id:'cooler-door',position:[3.98,1.2,.1] as Vec3,size:[.07,2.2,1.1] as Vec3,mode:'swing' as const}
+  ...Array.from({length:4},(_,i)=>({id:i===0?'cooler-door':`cooler-door-${i+1}`,position:[3.98,1.2,-1.4+i] as Vec3,size:[.07,2.2,.98] as Vec3,mode:'swing' as const}))
 ];
 export function createInitialInventory():Inventory {
   const slots:ItemSlot[]=[],items:ItemInstance[]=[];
@@ -36,7 +36,7 @@ export function createInitialInventory():Inventory {
       const row=Math.floor(n/3),column=n%3;
       let position:Vec3;
       if(product.zone==='drinks')position=[4.25,.55+row*.48,-1.65+index*.58+column*.16];
-      else if(product.zone==='fresh')position=[-4.23,.52+row*.43,-.85+(index-9)*.85+column*.24];
+      else if(product.zone==='fresh')position=[-4.23,.52+row*.49,-.85+(index-9)*.65+column*.24];
       else {const shelf=SHELVES[index-6];position=[shelf.position[0]+.16,.58+row*.48,shelf.position[2]-.65+column*.6];}
       const id=`stock-${product.id}-${n}`;
       slots.push({id,kind:'shelf',position,accepts:['product'],maxDimensions:[.28,.34,.28]});
